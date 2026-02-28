@@ -176,14 +176,15 @@ Author: sugar
    ======================================== */
 .gc-view.gc-view--month {
 	display: grid;
-	/* 7行: 第1行星期标题(自动高度) + 6行日期(均分空间) */
-	grid-template-rows: auto repeat(6, 1fr);
+	/* 7行: 第1行星期标题(自动高度) + 6行日期(按每周内容自适应) */
+	grid-template-rows: auto repeat(6, minmax(100px, auto));
 	/* 8列: 第1列周数(40px固定) + 7列星期(均分) */
 	grid-template-columns: 40px repeat(7, 1fr);
 	gap: 0;
-	height: 100%;
+	min-height: 100%;
+	align-content: start;
 	padding: 8px;
-	overflow: hidden;
+	overflow: visible;
 }
 
 /* Week/Day Layout */
@@ -1716,7 +1717,7 @@ Author: sugar
 	border-right: 2px solid var(--background-modifier-border);
 	cursor: pointer;
 	transition: all 0.15s ease;
-	overflow: hidden;
+	overflow: visible;
 }
 
 /* 日期头部：日期数字和农历文本的横向布局容器 */
@@ -1762,8 +1763,8 @@ Author: sugar
 	gap: 4px;
 	width: 100%;
 	margin-top: 4px;
-	flex: 1;
-	overflow: hidden;
+	flex: 0 0 auto;
+	overflow: visible;
 }
 
 /* 任务数量 - BEM类名: gc-year-view__task-count */

@@ -10,6 +10,7 @@ import { TaskViewRenderer } from './views/TaskView';
 import { GanttViewRenderer } from './views/GanttView';
 import { Toolbar } from './toolbar/toolbar';
 import { Logger } from './utils/logger';
+import { MonthViewClasses } from './utils/bem';
 
 export const GC_VIEW_ID = 'gantt-calendar-view';
 
@@ -317,9 +318,78 @@ export class GCMainView extends ItemView {
 	}
 
 	private goToToday(): void {
-		if (this.viewType === 'task' || this.viewType === 'gantt') return;
+		if (this.viewType === 'task' || this.viewType === 'gantt') {
+			Logger.debug('GCMainView', 'goToToday skipped for non-calendar view', { viewType: this.viewType });
+			return;
+		}
+		const isMonthView = this.viewType === 'month';
 		this.currentDate = getTodayDate();
+		Logger.debug('GCMainView', 'goToToday triggered', {
+			viewType: this.viewType,
+			today: this.currentDate.toISOString(),
+			shouldScrollMonth: isMonthView
+		});
 		this.render();
+		if (isMonthView) {
+			this.scrollMonthViewToTodayWeek();
+		}
+	}
+
+	/**
+	 * 月视图回到今天后滚动到今天所在周
+	 */
+	private scrollMonthViewToTodayWeek(): void {
+		const scrollToTodayWeek = (source: string): boolean => {
+			if (this.viewType !== 'month') {
+				Logger.debug('GCMainView', 'Skip month today-week scroll: view changed', { source, viewType: this.viewType });
+				return false;
+			}
+			const calendarContent = this.containerEl.querySelector('.calendar-content') as HTMLElement | null;
+			if (!calendarContent) {
+				Logger.debug('GCMainView', 'Skip month today-week scroll: calendar content missing', { source });
+				return false;
+			}
+
+			const todayCell = calendarContent.querySelector(`.${MonthViewClasses.modifiers.today}`) as HTMLElement | null;
+			if (!todayCell) {
+				Logger.debug('GCMainView', 'Skip month today-week scroll: today cell missing', { source });
+				return false;
+			}
+
+			// 先确保滚动容器链路可用，避免某些平台下滚动命中错误容器
+			todayCell.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+
+			const contentRect = calendarContent.getBoundingClientRect();
+			const todayRect = todayCell.getBoundingClientRect();
+			const rowCenter = todayRect.top + todayRect.height / 2;
+			const viewportCenter = contentRect.top + calendarContent.clientHeight / 2;
+			const targetScrollTop = calendarContent.scrollTop + (rowCenter - viewportCenter);
+			const maxScrollTop = Math.max(0, calendarContent.scrollHeight - calendarContent.clientHeight);
+			if (maxScrollTop <= 0) {
+				Logger.debug('GCMainView', 'Skip month today-week scroll: waiting for scrollable height', {
+					source,
+					scrollHeight: calendarContent.scrollHeight,
+					clientHeight: calendarContent.clientHeight
+				});
+				return false;
+			}
+			calendarContent.scrollTop = Math.max(0, Math.min(targetScrollTop, maxScrollTop));
+			Logger.debug('GCMainView', 'Month today-week scroll applied', {
+				source,
+				targetScrollTop,
+				maxScrollTop,
+				actualScrollTop: calendarContent.scrollTop
+			});
+			return true;
+		};
+
+		// 任务列表是异步填充的，分阶段重试可避免定位被后续布局顶掉
+		const retryDelays = [0, 60, 180, 360, 720, 1200];
+		retryDelays.forEach((delay) => {
+			window.setTimeout(() => {
+				scrollToTodayWeek(`retry-${delay}ms`);
+			}, delay);
+		});
 	}
 
 	private getViewTitle(): string {
